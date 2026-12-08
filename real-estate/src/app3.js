@@ -18,7 +18,7 @@ function pagePlanta(){
   var body = '<div class="v3d" id="v3d">' + (S.ui.fs ? '<div class="v3d-nogl">Planta aberta em tela cheia · <a href="#" data-act="fsclose">voltar para cá</a></div>' : '') + '</div>' + lg;
   h += '<div class="ana-grid">' +
     card('s8', 'Planta 3D · ' + SCENES[sc].n, body, {tools:tools,
-      hint:'<b>' + esc(SCENES[sc].sub) + '.</b> <b>Clique na planta para abrir em tela cheia</b>, com indicadores, detalhe da área e mapa para navegar. Arraste para girar · roda do mouse para zoom · botão direito (ou Shift + arrastar) para mover. Passe o mouse para ver o valor. Filtros de facility, PSL e busca destacam as áreas correspondentes. Alturas são ilustrativas.' + (sc !== 'base' ? ' <b>Esta facility não está na planta enviada</b>: blocos dimensionados pela área ocupada.' : '')}) +
+      hint:'<b>' + esc(SCENES[sc].sub) + '.</b> <b>Clique na planta para abrir em tela cheia</b>, com indicadores, detalhe da área e mapa para navegar. Arraste para girar · a roda do mouse aproxima no ponto do cursor · <b>duplo clique</b> leva a vista até o local clicado · botão direito (ou Shift + arrastar) para mover. Passe o mouse para ver o valor. Filtros de facility, PSL e busca destacam as áreas correspondentes. Alturas são ilustrativas.' + (sc !== 'base' ? ' <b>Esta facility não está na planta enviada</b>: blocos dimensionados pela área ocupada.' : '')}) +
     card('s4', 'Área selecionada', detailPanel(A, info)) + '</div>';
   // tabela das áreas da cena
   var pk = prevKey(ref), infoP = pk ? areaInfo2(pk) : {};
@@ -55,7 +55,7 @@ function detailPanel(A, info){
     (key ? '<button class="chip sm" data-act="sel3d" data-k="" title="Limpar seleção">✕</button>' : '') + '</div>';
   if (!key){
     var top = keys.filter(function(k){ return info[k] && keyPass(k, A); }).sort(srt).slice(0, 12);
-    return h + '<div class="note">Clique numa edificação ou pátio da planta para ver <b>a quem pertence</b> (PSL), a <b>descrição</b> e o <b>valor pago</b> em ' + esc(mLong(ref)) + '.</div>' +
+    return h + '<div class="note">Clique numa edificação ou pátio da planta para ver <b>a quem pertence</b> (PSL), a <b>descrição</b> e o <b>valor pago</b> em ' + esc(mLong(ref)) + '.</div><div class="note" style="margin-top:6px">Na planta: <b>duplo clique</b> leva a vista até o local; a <b>roda do mouse</b> aproxima no ponto do cursor.</div>' +
       '<div class="det-sec">Maiores custos · ' + mLbl(ref) + '</div>' +
       hbars(top.map(function(k){ var i = info[k], c = Object.keys(i.ck).sort(function(a, b){ return i.ck[b].c - i.ck[a].c; })[0]; return {id:k, label:areaLabel(k), v:i.tot, c:'#CC0000', sw:planCol(c)}; }), {act:'sel3d', stack:true});
   }

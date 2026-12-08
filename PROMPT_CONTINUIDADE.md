@@ -1,7 +1,7 @@
 # Prompt de continuidade · Análise de Real Estate (Macaé)
 
 > Cole o texto abaixo numa nova conversa com o Claude, com o repositório `hugoregiani/LaborHall` conectado.
-> Última atualização: 26/11/2026, depois da versão com 3D no estilo do Flowchain, tela cheia com minimapa e o gráfico PSL × mês.
+> Última atualização: 08/12/2026, depois de incluir na planta 3D o zoom no ponto do cursor e o duplo clique que leva a vista até o local.
 
 ---
 
@@ -35,6 +35,7 @@ Você vai continuar o projeto **Análise de Real Estate da base de Macaé (Halli
   - Cores por PSL (legenda da planta) ou por US$/m².
   - Prédios com vários PSLs aparecem fatiados por área; o B34 tem 4 andares.
   - Os valores são do último mês do período (padrão: out/26).
+  - **Navegação:** arrastar gira; botão direito ou Shift + arrastar move. A **roda do mouse aproxima no ponto do cursor** (zoom próprio em `v3ZoomAt`, capturado antes do OrbitControls; a pinça no touch continua com o OrbitControls). O **duplo clique leva a vista até o local** (`v3FlyTo`, com uma marca vermelha no destino). O clique simples espera 280 ms para não ser confundido com o duplo clique.
   - Clique na planta abre a **tela cheia**: barra Fechar 3D, cenas, PSL ou US$/m², Etiquetas, Vista de topo e Visão geral; cards de indicadores sobrepostos; painel da área (PSL, descrição, valor, histórico); legenda clicável; **minimapa** no canto inferior direito (clique para ir).
 - **Gráfico "Custo de real estate por PSL por mês":** barras empilhadas (eixo da esquerda) e curvas de cada PSL ou tendência linear (eixo da direita). Destaque e dica ao passar o mouse em barra, curva ou legenda; clique filtra o PSL; a legenda oculta ou mostra.
 
@@ -43,6 +44,7 @@ Você vai continuar o projeto **Análise de Real Estate da base de Macaé (Halli
 - R007520 B01/B02/B03 = tendas T23/T24/T25.
 - Planta → mapa do Flowchain pela transformação `xf` em `data/ctx.json` (erro médio de 0,17 m).
 - Pátios: o chão já vem pintado na imagem; uma camada transparente por cima só trata clique e destaque.
+- O teste de fumaça (`real-estate/tests/smoke.js`) confere totais, tela cheia, seleção, gráfico PSL × mês, zoom no cursor e duplo clique.
 
 **Pendências e ideias**
 - Bunker e Porto do Açu não têm planta: hoje são layouts esquemáticos. Trocar se o usuário enviar as plantas.

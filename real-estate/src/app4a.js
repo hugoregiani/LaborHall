@@ -185,7 +185,7 @@ function v3Init(){
   var ctl = document.createElement('div'); ctl.className = 'v3d-ctl';
   ctl.innerHTML = '<button type="button" class="chip sm on" data-v3="fs" title="Abrir a planta 3D em tela cheia">⛶ Tela cheia</button><button type="button" class="chip sm" data-v3="reset" title="Voltar à visão geral">⟲ Visão geral</button><button type="button" class="chip sm" data-v3="top" title="Ver de cima, como a planta">Vista de topo</button><button type="button" class="chip sm" data-v3="lbl" title="Mostrar ou ocultar as etiquetas de valor">Etiquetas</button>';
   wrap.appendChild(ctl);
-  var hint = document.createElement('div'); hint.className = 'v3d-hint'; hint.textContent = 'Clique para abrir em tela cheia · arraste para girar · roda = zoom · botão direito = mover'; wrap.appendChild(hint);
+  var hint = document.createElement('div'); hint.className = 'v3d-hint'; hint.textContent = 'Clique para abrir em tela cheia · duplo clique = ir até o ponto · roda = zoom no cursor · arraste = girar · botão direito = mover'; wrap.appendChild(hint);
   // minimapa (fica no canto inferior direito da tela cheia)
   var mm = document.createElement('div'); mm.className = 'v3-map';
   mm.innerHTML = '<canvas></canvas><span>Mapa · clique para ir</span>';
@@ -215,15 +215,33 @@ function v3Init(){
   ctrls.addEventListener('change', function(){ V3.dirty = true; });
   var dom = R.domElement;
   dom.addEventListener('pointerdown', function(e){ V3.down = {x:e.clientX, y:e.clientY, b:e.button}; V3.tw = null; });
+  /* clique simples: seleciona (ou abre a tela cheia); duplo clique: a vista anda até o ponto clicado.
+     O clique simples espera um instante para não ser confundido com o primeiro toque do duplo clique. */
   dom.addEventListener('pointerup', function(e){
     var d = V3.down; V3.down = null;
     if (!d || d.b !== 0 || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6) return;
+    var now = performance.now(), lc = V3.lastClick;
+    if (lc && now - lc.t < 340 && Math.hypot(e.clientX - lc.x, e.clientY - lc.y) < 12){
+      clearTimeout(V3.clickT); V3.lastClick = null; v3Tip(null); v3FlyTo(e); return;
+    }
+    V3.lastClick = {t:now, x:e.clientX, y:e.clientY};
     var m = v3Pick(e);
-    if (!S.ui.fs){ S.ui.fs = true; if (m){ S.ui.sel3d = m.userData.key; S.ui.patch = m.userData.patch || ''; } v3Tip(null); render(true); return; }
-    if (m){ var k = m.userData.key; S.ui.patch = m.userData.patch || ''; S.ui.sel3d = (S.ui.sel3d === k && !m.userData.patch) ? null : k; }
-    else { S.ui.sel3d = null; S.ui.patch = ''; }
-    v3Tip(null); render(true);
+    clearTimeout(V3.clickT);
+    V3.clickT = setTimeout(function(){
+      V3.lastClick = null;
+      if (!S.ui.fs){ S.ui.fs = true; if (m){ S.ui.sel3d = m.userData.key; S.ui.patch = m.userData.patch || ''; } v3Tip(null); render(true); return; }
+      if (m){ var k = m.userData.key; S.ui.patch = m.userData.patch || ''; S.ui.sel3d = (S.ui.sel3d === k && !m.userData.patch) ? null : k; }
+      else { S.ui.sel3d = null; S.ui.patch = ''; }
+      v3Tip(null); render(true);
+    }, 280);
   });
+  /* roda do mouse: aproxima/afasta no ponto sob o cursor (a vista se move nessa direção).
+     Capturado no contêiner para que o OrbitControls não faça o zoom no centro; a pinça do touch continua com ele. */
+  wrap.addEventListener('wheel', function(e){
+    if (e.target !== dom) return;
+    e.preventDefault(); e.stopPropagation();
+    v3ZoomAt(e);
+  }, {capture:true, passive:false});
   dom.addEventListener('pointermove', function(e){
     if (e.buttons){ v3Tip(null); return; }
     var m = v3Pick(e), k = m ? m.userData.key : null;
@@ -247,6 +265,56 @@ function v3Init(){
     v3Go(t, t.clone().add(off), true);
   });
   return true;
+}
+/* ponto do mundo sob o cursor: área (prédio/pátio) se houver, senão o chão (y = 0) */
+var GROUND_PLANE = null;
+function v3WorldAt(ev, objects){
+  var r = V3.renderer.domElement.getBoundingClientRect();
+  V3.mv.x = (ev.clientX - r.left) / r.width * 2 - 1; V3.mv.y = -(ev.clientY - r.top) / r.height * 2 + 1;
+  V3.ray.setFromCamera(V3.mv, V3.cam);
+  if (objects){ var hits = V3.ray.intersectObjects(V3.pick[S.ui.scene] || [], false); if (hits.length) return hits[0].point.clone(); }
+  GROUND_PLANE = GROUND_PLANE || new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  var p = new THREE.Vector3();
+  if (V3.ray.ray.direction.y < -0.01 && V3.ray.ray.intersectPlane(GROUND_PLANE, p)) return p;
+  return null;
+}
+/* mantém o alvo da câmera dentro da área da cena (evita "fugir" do mapa ao afastar perto do horizonte) */
+function v3ClampTarget(){
+  var B = V3.bounds[S.ui.scene], t = V3.ctrls.target; if (!B) return;
+  var mx = 120, x0 = B.x0 - mx, x1 = B.x1 + mx, z0 = B.z0 - mx, z1 = B.z1 + mx;
+  var dx = Math.min(x1, Math.max(x0, t.x)) - t.x, dz = Math.min(z1, Math.max(z0, t.z)) - t.z;
+  if (dx || dz){ t.x += dx; t.z += dz; V3.cam.position.x += dx; V3.cam.position.z += dz; }
+  if (t.y < 0){ V3.cam.position.y -= t.y; t.y = 0; }
+}
+function v3ZoomAt(ev){
+  V3.tw = null; v3Tip(null);
+  var dy = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1);
+  if (!dy) return;
+  var s = Math.min(1.5, Math.max(0.66, Math.exp(dy * 0.0012)));
+  var cam = V3.cam.position, tg = V3.ctrls.target, d = cam.distanceTo(tg);
+  var nd = Math.min(V3.ctrls.maxDistance, Math.max(V3.ctrls.minDistance, d * s)); s = nd / d;
+  if (Math.abs(s - 1) < 1e-4) return;
+  var P = v3WorldAt(ev, true) || tg.clone();
+  cam.sub(P).multiplyScalar(s).add(P); tg.sub(P).multiplyScalar(s).add(P);
+  v3ClampTarget();
+  V3.ctrls.update(); V3.dirty = true;
+}
+function v3FlyTo(ev){
+  var P = v3WorldAt(ev, true); if (!P) return;
+  var off = V3.cam.position.clone().sub(V3.ctrls.target), d = off.length();
+  var nd = d > 160 ? Math.max(90, d * 0.6) : d;
+  if (P.y > 0) P.y = Math.min(P.y, 6);
+  v3Go(P, P.clone().add(off.setLength(nd)), true);
+  v3Ping(P);
+}
+/* marca rápida no ponto de destino do duplo clique */
+function v3Ping(P){
+  var g = V3.groups[S.ui.scene]; if (!g) return;
+  var m = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.4, 40), new THREE.MeshBasicMaterial({color:0xCC0000, transparent:true, opacity:.9, depthTest:false, side:THREE.DoubleSide}));
+  m.rotation.x = -Math.PI / 2; m.position.set(P.x, P.y + .3, P.z); m.renderOrder = 6; g.add(m);
+  var t0 = performance.now();
+  (function step(){ var k = (performance.now() - t0) / 900; if (k >= 1 || !m.parent){ g.remove(m); m.geometry.dispose(); m.material.dispose(); V3.dirty = true; return; }
+    var sc = 1 + k * 4; m.scale.set(sc, sc, sc); m.material.opacity = .9 * (1 - k); V3.dirty = true; requestAnimationFrame(step); })();
 }
 function v3Clear(){
   V3.scene.traverse(function(o){ if (o.userData && o.userData.keep) return; });

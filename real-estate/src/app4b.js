@@ -204,6 +204,8 @@ function boot(){
   rebuild();
   render();
 }
-window.RealEstate = {state:S, data:function(){ return DATA; }, agg:agg, areaInfo:areaInfo, AREA:AREA, V3:V3, render:render, select3d:select3d, v3Fit:function(t){ v3Fit(S.ui.scene, t, false); }};
+window.RealEstate = {state:S, data:function(){ return DATA; }, agg:agg, areaInfo:areaInfo, AREA:AREA, V3:V3, render:render, select3d:select3d, v3Fit:function(t){ v3Fit(S.ui.scene, t, false); },
+  worldAt:function(x, y){ var p = v3WorldAt({clientX:x, clientY:y}, true); return p ? [p.x, p.y, p.z] : null; },
+  camState:function(){ return {t:V3.ctrls.target.toArray(), p:V3.cam.position.toArray(), d:V3.cam.position.distanceTo(V3.ctrls.target)}; }};
 boot();
 })();
